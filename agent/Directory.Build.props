@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Bump this to release a new agent. The portal auto-registers the bundled build on deploy and agents self-update. -->
+    <AgentVersion>1.0.0</AgentVersion>
+  </PropertyGroup>
+</Project>

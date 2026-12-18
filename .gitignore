@@ -1,0 +1,9 @@
+node_modules/
+dist/
+bin/
+obj/
+*.log
+.env
+.env.*
+agent-dist/
+TestResults/

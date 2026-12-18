@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  server-and-web:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: migrate
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm run build && npm test
+        working-directory: server
+      - run: npm ci && npm run build
+        working-directory: web
+
+  agent:
+    # Built and tested on real Windows so the agent is checked on its target platform too.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 8.0.x }
+      - run: dotnet build agent/src/MigrationAgent/MigrationAgent.csproj -c Release -o out
+      - run: dotnet test agent/tests/MigrationAgent.Tests
+      - name: Smoke test - exe starts and reports its version
+        run: .\out\MigrationAgent.exe version
+      - name: Package
+        shell: pwsh
+        run: |
+          Remove-Item out\*.pdb -ErrorAction SilentlyContinue
+          Compress-Archive -Path out\* -DestinationPath MigrationAgent.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MigrationAgent
+          path: MigrationAgent.zip
