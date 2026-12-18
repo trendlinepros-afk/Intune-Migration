@@ -16,17 +16,17 @@ export default function TenantOverview({ tenant: t }: { tenant: Tenant }) {
     { done: !!(t.entraTenantId && t.graphSecretSet), icon: KeyRound, title: 'Connect Microsoft Entra ID', text: 'Lets the portal look up the client\'s work accounts.', to: 'settings' },
     { done: (profiles.data ?? []).length > 0 && hasPpkg, icon: FileCog, title: 'Build a migration profile', text: 'Choose what to bring over and upload the provisioning package.', to: 'profiles' },
     { done: t.stats.total > 0, icon: Download, title: 'Install the agent', text: 'Run the profile\'s install script on each computer, or push it with your RMM.', to: 'profiles' },
-    { done: (s.ready ?? 0) + (s.completed ?? 0) > 0, icon: Users, title: 'Check user mapping & readiness', text: 'Match each local account to its work account, then run the readiness check.', to: 'accounts' },
-    { done: (s.completed ?? 0) > 0, icon: Play, title: 'Start migrations', text: 'Pick one, several, or all devices and start.', to: 'devices' },
+    { done: (s.ready ?? 0) + (t.stats.migrated ?? 0) > 0, icon: Users, title: 'Check user mapping & readiness', text: 'Match each local account to its work account, then run the readiness check.', to: 'accounts' },
+    { done: (t.stats.migrated ?? 0) > 0, icon: Play, title: 'Start migrations', text: 'Pick one, several, or all devices and start.', to: 'devices' },
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <Stat label="Devices" value={t.stats.total} icon={<Laptop className="h-5 w-5" />} tone="blue" />
+    <div className="space-y-5 sm:space-y-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+        <div className="col-span-2 sm:col-span-1"><Stat label="Devices" value={t.stats.total} icon={<Laptop className="h-5 w-5" />} tone="blue" /></div>
         <Stat label="Ready" value={s.ready ?? 0} tone="green" />
         <Stat label="In progress" value={(s.migrating ?? 0) + (s.queued ?? 0) + (s.awaiting_logon ?? 0)} tone="amber" />
-        <Stat label="Completed" value={s.completed ?? 0} tone="green" />
+        <Stat label="Migrated" value={t.stats.migrated ?? 0} tone="green" />
         <Stat label="Failed / rolled back" value={(s.failed ?? 0) + (s.rolled_back ?? 0)} tone="red" />
       </div>
 
@@ -35,7 +35,7 @@ export default function TenantOverview({ tenant: t }: { tenant: Tenant }) {
         <div className="mt-3"><StateLegend /></div>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-5 sm:gap-6 lg:grid-cols-2">
         <Card title="Getting started" subtitle="Steps to migrate this client">
           <ol className="space-y-3">
             {steps.map((st, i) => (
@@ -55,9 +55,9 @@ export default function TenantOverview({ tenant: t }: { tenant: Tenant }) {
           {!activity.data?.length ? <div className="p-5 text-sm text-slate-500">No activity yet.</div> : (
             <ul className="max-h-96 divide-y divide-slate-100 overflow-y-auto">
               {activity.data.map((a) => (
-                <li key={a.id} className="flex gap-3 px-5 py-2.5 text-sm">
+                <li key={a.id} className="flex gap-3 px-4 py-2.5 text-sm sm:px-5">
                   <span className={cx('mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full', a.level === 'error' ? 'bg-red-500' : a.level === 'warn' ? 'bg-amber-500' : 'bg-blue-400')} />
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 break-words">
                     <Link to={`/tenants/${t.id}/devices/${a.device_id}`} className="font-medium text-slate-900 hover:underline">{a.hostname}</Link>
                     <span className="text-slate-600"> — {a.message}</span>
                   </div>

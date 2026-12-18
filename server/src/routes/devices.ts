@@ -167,13 +167,20 @@ export default async function deviceRoutes(app: FastifyInstance) {
         WHERE t.id = ANY($1::uuid[]) ORDER BY m.created_at DESC LIMIT 12`, [ids]);
     const totals: Record<string, number> = {};
     let online = 0;
-    const perTenant: Record<string, any> = Object.fromEntries(tenants.map((t) => [t.id, { id: t.id, name: t.name, total: 0, online: 0, byState: {} }]));
+    const perTenant: Record<string, any> = Object.fromEntries(tenants.map((t) => [t.id, { id: t.id, name: t.name, total: 0, online: 0, migrated: 0, byState: {} }]));
     for (const s of states) {
       totals[s.state] = (totals[s.state] ?? 0) + s.n;
       online += s.online;
       const pt = perTenant[s.tenant_id];
       pt.total += s.n; pt.online += s.online; pt.byState[s.state] = s.n;
     }
-    return { tenants: Object.values(perTenant), totals, online, recent };
+    const migratedRows = await q<any>(
+      `SELECT tenant_id, count(*)::int AS n FROM (
+       SELECT DISTINCT ON (m.device_id) d.tenant_id, m.status FROM migrations m JOIN devices d ON d.id=m.device_id
+        WHERE d.tenant_id = ANY($1::uuid[]) ORDER BY m.device_id, m.created_at DESC) x
+      WHERE status='succeeded' GROUP BY tenant_id`, [ids]);
+    let migrated = 0;
+    for (const r of migratedRows) { migrated += r.n; if (perTenant[r.tenant_id]) perTenant[r.tenant_id].migrated = r.n; }
+    return { tenants: Object.values(perTenant), totals, online, migrated, recent };
   });
 }

@@ -28,7 +28,9 @@ namespace MigrationAgent.Migration
         {
             var result = new UserSettingsExport();
             const string mount = "IMA_EXPORT";
-            using (var stale = Registry.Users.OpenSubKey(mount)) if (stale != null) RegistryUtil.UnloadHive(mount);
+            bool stale;
+            using (var k = Registry.Users.OpenSubKey(mount)) stale = k != null; // close the handle before unloading
+            if (stale) RegistryUtil.UnloadHive(mount);
             RegistryUtil.LoadHive(hiveFile, mount);
             try
             {

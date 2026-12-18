@@ -6,9 +6,10 @@ A multi-tenant MSP platform for moving Windows 10/11 computers to **Entra ID + I
 * A **portal** (Railway-hosted) where you create a tenant per client, build versioned migration **profiles**, generate an install script, and start migrations on one, several or all computers
 * A **Windows agent** (a small service) that checks readiness, runs the migration, shows the user a progress window, reports every step back, updates itself, and can be removed while its record stays in the portal
 
-![Dashboard](docs/screenshots/02-dashboard.png)
+![Dashboard](docs/screenshots/desktop/02-dashboard.png)
 
-More screenshots are in [`docs/screenshots`](docs/screenshots).
+The portal works on phones too (tested at iPhone 17 size). On an iPhone, open it in Safari and choose **Share → Add to Home Screen** to get an app icon.
+Screenshots: [`desktop`](docs/screenshots/desktop) and [`iphone`](docs/screenshots/iphone).
 
 ---
 

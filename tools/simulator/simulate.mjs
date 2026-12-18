@@ -211,8 +211,16 @@ async function main() {
       if (i === 2) profilesInv.push({ sid: 'S-1-5-21-301811-29110-77163-500', username: 'frontdesk', fullName: '', path: 'C:\\Users\\frontdesk', sizeBytes: 2 * 1024 ** 3, loaded: false, kind: 'local' });
       await call('POST', '/api/agent/inventory', {
         hardware: hw, profiles: profilesInv,
-        browsers: [{ browser: 'edge', profiles: 2 }, { browser: 'chrome', profiles: 1 }],
-        extra: { freeBytes: (40 + i * 13) * 1024 ** 3, ramGb: 16, bitlocker: i % 3 !== 2 },
+        // Same shape the Windows agent sends (SystemInfo.Inventory).
+        browsers: [
+          { user: profilesInv[0].username, browser: 'Microsoft Edge', profile: 'Default', bookmarks: 120 + i * 7 },
+          { user: profilesInv[0].username, browser: 'Microsoft Edge', profile: 'Profile 1', bookmarks: 18 },
+          { user: profilesInv[0].username, browser: 'Google Chrome', profile: 'Default', bookmarks: 76 },
+        ],
+        extra: {
+          disks: [{ name: 'C:\\', size: 512 * 1024 ** 3, free: (40 + i * 13) * 1024 ** 3 }],
+          cpu: '13th Gen Intel(R) Core(TM) i5-1345U', ramGb: 16,
+        },
       });
       const notReady = ti === 0 && i === 6;
       const lowSpace = i % 2 === 1;

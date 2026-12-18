@@ -23,8 +23,12 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
         </div>
         <div className="text-xs text-slate-500">Local and domain accounts → Microsoft Entra ID</div>
       </div>
-      <div className="flex flex-1 items-center justify-center p-8">
+      <div className="flex flex-1 items-center justify-center px-5 py-10 pt-[max(2.5rem,env(safe-area-inset-top))] sm:p-8">
         <div className="w-full max-w-sm">
+          <div className="mb-8 flex items-center gap-2.5 lg:hidden">
+            <div className="rounded-lg bg-blue-600 p-2"><ArrowRightLeft className="h-5 w-5 text-white" /></div>
+            <span className="text-lg font-semibold text-slate-900">Intune Migration</span>
+          </div>
           <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
           <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
           <div className="mt-8">{children}</div>
@@ -47,6 +51,9 @@ export default function LoginPage() {
     setError('');
     try {
       await api.post('/api/auth/login', { username, password });
+      // Go back to the page that asked for sign-in (only same-site paths).
+      const next = new URLSearchParams(location.search).get('next');
+      if (next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login')) { location.replace(next); return; }
       await qc.invalidateQueries();
       history.replaceState(null, '', '/');
     } catch (err: any) {
@@ -60,7 +67,7 @@ export default function LoginPage() {
     <AuthShell title="Sign in" subtitle="Use your portal username and password.">
       <form onSubmit={submit} className="space-y-4">
         {error && <Callout tone="red">{error}</Callout>}
-        <Field label="Username"><Input autoFocus value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" /></Field>
+        <Field label="Username"><Input autoFocus value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} /></Field>
         <Field label="Password"><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></Field>
         <Button type="submit" className="w-full" loading={busy}>Sign in</Button>
       </form>

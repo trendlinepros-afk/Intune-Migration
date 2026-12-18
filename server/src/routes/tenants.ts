@@ -27,7 +27,16 @@ export async function tenantStats(tenantIds: string[]) {
     [tenantIds],
   );
   const out: Record<string, any> = {};
-  for (const id of tenantIds) out[id] = { total: 0, online: 0, byState: {} as Record<string, number> };
+  for (const id of tenantIds) out[id] = { total: 0, online: 0, migrated: 0, byState: {} as Record<string, number> };
+  // Devices whose most recent migration succeeded (still counts after the agent is removed).
+  const migrated = await q<any>(
+    `SELECT tenant_id, count(*)::int AS n FROM (
+       SELECT DISTINCT ON (m.device_id) d.tenant_id, m.status FROM migrations m JOIN devices d ON d.id=m.device_id
+        WHERE d.tenant_id = ANY($1::uuid[]) ORDER BY m.device_id, m.created_at DESC) x
+      WHERE status='succeeded' GROUP BY tenant_id`,
+    [tenantIds],
+  );
+  for (const r of migrated) if (out[r.tenant_id]) out[r.tenant_id].migrated = r.n;
   for (const r of rows) {
     const s = out[r.tenant_id];
     s.total += r.n;

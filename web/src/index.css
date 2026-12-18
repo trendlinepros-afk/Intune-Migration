@@ -5,9 +5,17 @@
 }
 
 html, body, #root { height: 100%; }
-body { @apply text-slate-800 antialiased; }
+body { @apply text-slate-800 antialiased; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
 
 table.data { @apply w-full text-left text-sm; }
 table.data thead th { @apply border-b border-slate-200 bg-slate-50/80 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500; }
 table.data tbody td { @apply border-b border-slate-100 px-4 py-3 align-middle; }
 table.data tbody tr:hover { @apply bg-slate-50/70; }
+
+/* Tables sit in a card that scrolls sideways on narrow screens instead of squashing columns. */
+.table-card { @apply overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm; -webkit-overflow-scrolling: touch; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+@media (max-width: 639px) {
+  table.data thead th, table.data tbody td { @apply px-3; }
+}

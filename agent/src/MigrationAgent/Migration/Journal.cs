@@ -63,12 +63,16 @@ namespace MigrationAgent.Migration
 
         public static Journal Load()
         {
-            if (!File.Exists(Paths.JournalFile)) return null;
-            try { return J.Deserialize<Journal>(File.ReadAllText(Paths.JournalFile)); }
-            catch (Exception e)
+            for (var i = 0; ; i++)
             {
-                Log.Error("Migration journal could not be read", e);
-                return null;
+                if (!File.Exists(Paths.JournalFile)) return null;
+                try { return J.Deserialize<Journal>(File.ReadAllText(Paths.JournalFile)); }
+                catch (IOException) when (i < 10) { System.Threading.Thread.Sleep(100 * (i + 1)); } // being replaced right now
+                catch (Exception e)
+                {
+                    Log.Error("Migration journal could not be read", e);
+                    return null;
+                }
             }
         }
 

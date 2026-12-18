@@ -70,7 +70,8 @@ namespace MigrationAgent
                 {
                     Log.Debug("Heartbeat failed: " + e.Message);
                 }
-                if (_uninstallRequested && !Busy) { Uninstaller.Begin(_cfg, _uninstallReason); return; }
+                // never remove the agent (and its journal) in the middle of a migration, e.g. while waiting for the user to sign in
+                if (_uninstallRequested && !Busy && Journal.Load()?.IsActive != true) { Uninstaller.Begin(_cfg, _uninstallReason); return; }
                 var interval = MigrationWaitingForLogon ? 5 : poll;
                 WaitHandle.WaitAny(new[] { stop.WaitHandle, Wake }, TimeSpan.FromSeconds(interval));
             }
@@ -172,6 +173,12 @@ namespace MigrationAgent
                 case "start_migration":
                 {
                     var existing = Journal.Load();
+                    if (existing != null && existing.IsActive && existing.MigrationId == (string)c.Payload?["migrationId"])
+                    {
+                        MarkProcessed(c.Id); // re-delivered after a crash between saving the journal and acknowledging: it is already running
+                        Ack(c.Id);
+                        return;
+                    }
                     if (existing != null && existing.IsActive) { Fail(c.Id, "Another migration is already running on this computer"); MarkProcessed(c.Id); return; }
                     if (Busy) { return; } // try again on next heartbeat (e.g. a readiness check is still running)
                     var payload = J.Convert<StartMigrationPayload>(c.Payload);

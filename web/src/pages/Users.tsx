@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2, UserCog } from 'lucide-react';
 import { api, timeAgo } from '../lib/api';
 import type { Tenant } from '../lib/types';
-import { Badge, Button, Callout, Checkbox, Field, Input, Modal, PageHeader, Select, Spinner, useToast } from '../components/ui';
+import { Badge, Button, Callout, Checkbox, Field, Input, Modal, PageHeader, Select, Spinner, useToast, cx } from '../components/ui';
 
 const roles = [
   ['global_admin', 'Global admin', 'Everything: all tenants, users, agent versions.'],
@@ -63,8 +63,27 @@ export default function UsersPage() {
     <>
       <PageHeader title="Portal users" subtitle="People who can sign in to this portal, and what they can see." actions={<Button icon={<Plus className="h-4 w-4" />} onClick={() => open()}>Add user</Button>} />
       {users.isLoading ? <Spinner /> : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <table className="data">
+        <>
+        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-sm md:hidden">
+          {users.data!.map((u) => (
+            <li key={u.id} className={cx('flex items-start justify-between gap-3 p-3', u.disabled && 'opacity-50')}>
+              <div className="min-w-0">
+                <div className="truncate font-medium text-slate-900">{u.displayName}</div>
+                <div className="truncate text-xs text-slate-500">{u.username}{u.disabled && ' · disabled'} · {u.lastLoginAt ? `signed in ${timeAgo(u.lastLoginAt)}` : 'never signed in'}</div>
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {u.globalRole !== 'none' ? <Badge tone={u.globalRole === 'global_admin' ? 'violet' : 'blue'}>{roles.find((r) => r[0] === u.globalRole)?.[1]}</Badge>
+                    : u.access.length ? u.access.map((a: any) => <Badge key={a.tenantId}>{a.tenantName}: {a.role}</Badge>) : <span className="text-xs text-amber-700">No tenants</span>}
+                </div>
+              </div>
+              <div className="flex shrink-0">
+                <Button size="sm" variant="ghost" aria-label={`Edit ${u.username}`} icon={<UserCog className="h-4 w-4" />} onClick={() => open(u)} />
+                <Button size="sm" variant="ghost" aria-label={`Delete ${u.username}`} icon={<Trash2 className="h-4 w-4" />} onClick={() => setDel(u)} />
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="table-card hidden md:block">
+          <table className="data min-w-[560px]">
             <thead><tr><th>User</th><th>Access</th><th>Last sign-in</th><th /></tr></thead>
             <tbody>
               {users.data!.map((u) => (
@@ -76,15 +95,16 @@ export default function UsersPage() {
                     )}
                   </td>
                   <td className="text-xs text-slate-500">{u.lastLoginAt ? timeAgo(u.lastLoginAt) : 'Never'}</td>
-                  <td className="text-right">
+                  <td className="whitespace-nowrap text-right">
                     <Button size="sm" variant="ghost" icon={<UserCog className="h-3.5 w-3.5" />} onClick={() => open(u)}>Edit</Button>
-                    <Button size="sm" variant="ghost" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setDel(u)} />
+                    <Button size="sm" variant="ghost" aria-label={`Delete ${u.username}`} title="Delete user" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setDel(u)} />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       <Modal wide open={!!form} onClose={() => setForm(null)} title={form?.id ? `Edit ${form.username}` : 'Add portal user'}
@@ -92,10 +112,10 @@ export default function UsersPage() {
         {form && (
           <div className="space-y-5">
             <div className="grid gap-4 md:grid-cols-3">
-              <Field label="Username"><Input disabled={!!form.id} value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} /></Field>
+              <Field label="Username"><Input disabled={!!form.id} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} /></Field>
               <Field label="Display name"><Input value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} /></Field>
               <Field label={form.id ? 'Reset password' : 'Temporary password'} hint={form.id ? 'Leave blank to keep the current password' : 'At least 10 characters. They must change it at first sign-in.'}>
-                <Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+                <Input type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
               </Field>
             </div>
             <div>
@@ -117,9 +137,9 @@ export default function UsersPage() {
                     {tenants.data.map((t) => {
                       const a = form.access.find((x) => x.tenantId === t.id);
                       return (
-                        <div key={t.id} className="flex items-center justify-between px-3 py-2">
+                        <div key={t.id} className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:py-2">
                           <Checkbox checked={!!a} onChange={(v) => setAccess(t.id, v ? 'tech' : null)} label={t.name} />
-                          <Select className="w-64" disabled={!a} value={a?.role ?? 'tech'} onChange={(e) => setAccess(t.id, e.target.value)}>
+                          <Select className="w-full sm:w-64" disabled={!a} value={a?.role ?? 'tech'} onChange={(e) => setAccess(t.id, e.target.value)}>
                             {tenantRoles.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                           </Select>
                         </div>

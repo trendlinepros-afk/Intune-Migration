@@ -63,10 +63,20 @@ namespace MigrationAgent.Core
                 sw.Flush();
                 fs.Flush(true);
             }
-            if (File.Exists(path))
-                File.Replace(tmp, path, null, true);
-            else
-                File.Move(tmp, path);
+            // a reader (e.g. the main loop loading the journal) or antivirus can hold the file open for a moment
+            for (var i = 0; ; i++)
+            {
+                try
+                {
+                    if (File.Exists(path))
+                        File.Replace(tmp, path, null, true);
+                    else
+                        File.Move(tmp, path);
+                    return;
+                }
+                catch (IOException) when (i < 20) { System.Threading.Thread.Sleep(100 * (i + 1)); }
+                catch (UnauthorizedAccessException) when (i < 20) { System.Threading.Thread.Sleep(100 * (i + 1)); }
+            }
         }
 
         public static string Sha256File(string path)

@@ -44,30 +44,29 @@ export default function DashboardPage() {
   return (
     <>
       <PageHeader title="Dashboard" subtitle="Migration status across all of your tenants" />
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
         <Stat label="Tenants" value={data.tenants.length} icon={<Building2 className="h-5 w-5" />} tone="slate" />
         <Stat label="Devices" value={all} icon={<Laptop className="h-5 w-5" />} tone="blue" />
         <Stat label="Agents online" value={data.online} icon={<Wifi className="h-5 w-5" />} tone="violet" />
         <Stat label="In progress" value={inProgress} icon={<Loader2 className="h-5 w-5" />} tone="amber" />
-        <Stat label="Completed" value={t.completed ?? 0} icon={<CheckCircle2 className="h-5 w-5" />} tone="green" hint={t.failed ? `${t.failed} failed` : undefined} />
+        <Stat label="Migrated" value={data.migrated ?? 0} icon={<CheckCircle2 className="h-5 w-5" />} tone="green" hint={t.failed ? `${t.failed} failed` : undefined} />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-5 grid gap-5 sm:mt-6 sm:gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2" title="Tenants" subtitle="Device status per client" bodyClass="p-0">
           {data.tenants.length === 0 ? (
             <div className="p-5"><Empty icon={<Building2 className="h-5 w-5" />} title="No tenants yet">Create a tenant for each client you are migrating.</Empty></div>
           ) : (
             <div className="divide-y divide-slate-100">
               {data.tenants.map((tn: any) => {
-                const done = tn.byState.completed ?? 0;
                 const active = tn.total - (tn.byState.uninstalled ?? 0);
                 return (
-                  <Link key={tn.id} to={`/tenants/${tn.id}`} className="block px-5 py-4 hover:bg-slate-50">
-                    <div className="mb-2 flex items-center justify-between">
-                      <div className="font-medium text-slate-900">{tn.name}</div>
-                      <div className="flex items-center gap-4 text-xs text-slate-500">
+                  <Link key={tn.id} to={`/tenants/${tn.id}`} className="block px-4 py-4 hover:bg-slate-50 sm:px-5">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                      <div className="min-w-0 font-medium text-slate-900">{tn.name}</div>
+                      <div className="flex items-center gap-3 text-xs text-slate-500 sm:gap-4">
                         <span>{tn.online}/{active} online</span>
-                        <span className="font-medium text-slate-700">{done + (tn.byState.uninstalled ?? 0)}/{tn.total} done</span>
+                        <span className="font-medium text-slate-700">{tn.migrated ?? 0}/{tn.total} migrated</span>
                         {tn.byState.failed ? <span className="flex items-center gap-1 text-red-600"><XCircle className="h-3.5 w-3.5" />{tn.byState.failed} failed</span> : null}
                       </div>
                     </div>
@@ -75,7 +74,7 @@ export default function DashboardPage() {
                   </Link>
                 );
               })}
-              <div className="px-5 py-3"><StateLegend /></div>
+              <div className="px-4 py-3 sm:px-5"><StateLegend /></div>
             </div>
           )}
         </Card>
@@ -85,7 +84,7 @@ export default function DashboardPage() {
             <ul className="divide-y divide-slate-100">
               {data.recent.map((m: any) => (
                 <li key={m.id}>
-                  <Link to={`/tenants/${m.tenant_id}/devices/${m.device_id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50">
+                  <Link to={`/tenants/${m.tenant_id}/devices/${m.device_id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 sm:px-5">
                     <div className="min-w-0">
                       <div className="truncate text-sm font-medium text-slate-900">{m.hostname}</div>
                       <div className="truncate text-xs text-slate-500">{m.tenant_name} · {timeAgo(m.created_at)}</div>

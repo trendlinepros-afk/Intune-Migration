@@ -49,8 +49,11 @@ export default function TenantProfiles({ tenant: t }: { tenant: Tenant }) {
   }
 
   async function archive(p: Profile, archived: boolean) {
-    await api.patch(`/api/profiles/${p.id}`, { archived });
-    qc.invalidateQueries({ queryKey: ['profiles', t.id] });
+    try {
+      await api.patch(`/api/profiles/${p.id}`, { archived });
+      toast('success', archived ? `${p.name} archived` : `${p.name} restored`);
+      qc.invalidateQueries({ queryKey: ['profiles', t.id] });
+    } catch (e: any) { toast('error', e.message); }
   }
 
   async function assignLatest(p: Profile) {
@@ -68,6 +71,7 @@ export default function TenantProfiles({ tenant: t }: { tenant: Tenant }) {
     a.href = URL.createObjectURL(blob);
     a.download = script.fileName;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   }
 
   if (isLoading) return <Spinner />;
@@ -75,13 +79,13 @@ export default function TenantProfiles({ tenant: t }: { tenant: Tenant }) {
 
   return (
     <>
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="max-w-2xl text-sm text-slate-500">
           A profile is a saved recipe for how a migration runs. Every save creates a new version, and each device remembers the exact version it ran,
           so you can try a new version without losing the old one.
         </p>
-        <div className="flex items-center gap-3">
-          <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" className="accent-blue-600" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />Show archived</label>
+        <div className="flex shrink-0 items-center justify-between gap-3">
+          <label className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-600"><input type="checkbox" className="h-4 w-4 accent-blue-600" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />Show archived</label>
           {isAdmin && <Link to={`/tenants/${t.id}/profiles/new`}><Button icon={<Plus className="h-4 w-4" />}>New profile</Button></Link>}
         </div>
       </div>
@@ -97,7 +101,7 @@ export default function TenantProfiles({ tenant: t }: { tenant: Tenant }) {
             const onOld = p.versions.slice(1).reduce((a, v) => a + v.deviceCount, 0);
             return (
               <Card key={p.id}
-                title={<span className="flex items-center gap-2">{p.name} <Badge tone="blue">v{latest?.version}</Badge> {p.archived && <Badge>Archived</Badge>}</span>}
+                title={<span className="flex flex-wrap items-center gap-2">{p.name} <Badge tone="blue">v{latest?.version}</Badge> {p.archived && <Badge>Archived</Badge>}</span>}
                 subtitle={p.description || undefined}
                 actions={<>
                   {canTech && <Button size="sm" icon={<Terminal className="h-3.5 w-3.5" />} onClick={() => openScript(p)}>Get install script</Button>}
@@ -105,7 +109,7 @@ export default function TenantProfiles({ tenant: t }: { tenant: Tenant }) {
                   {isAdmin && <Button size="sm" variant="secondary" icon={<Copy className="h-3.5 w-3.5" />} onClick={() => setClone({ profile: p, name: `${p.name} (copy)` })}>Clone</Button>}
                   {isAdmin && <Button size="sm" variant="ghost" icon={<Archive className="h-3.5 w-3.5" />} onClick={() => archive(p, !p.archived)}>{p.archived ? 'Restore' : 'Archive'}</Button>}
                 </>}>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1.5 [&>*]:max-w-full [&>*]:truncate">
                   {describeConfig(latest.config).map((s) => <Badge key={s}>{s}</Badge>)}
                   {latest.ppkg
                     ? <Badge tone="green"><Package className="mr-1 h-3 w-3" />{latest.ppkg.name} ({fmtBytes(latest.ppkg.size)})</Badge>
@@ -117,9 +121,9 @@ export default function TenantProfiles({ tenant: t }: { tenant: Tenant }) {
                     <button className="font-medium underline" onClick={() => assignLatest(p)}><ArrowUpCircle className="mb-0.5 inline h-3.5 w-3.5" /> Move them to v{latest.version}</button>
                   </Callout></div>
                 )}
-                <details className="mt-4">
+                <details className="mt-4 min-w-0">
                   <summary className="cursor-pointer text-xs font-medium text-slate-500 hover:text-slate-700">Version history ({p.versions.length})</summary>
-                  <table className="data mt-2">
+                  <div className="mt-2 overflow-x-auto"><table className="data min-w-[560px]">
                     <thead><tr><th>Version</th><th>Notes</th><th>Package</th><th>Devices</th><th>Saved</th></tr></thead>
                     <tbody>
                       {p.versions.map((v) => (
@@ -132,7 +136,7 @@ export default function TenantProfiles({ tenant: t }: { tenant: Tenant }) {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </table></div>
                 </details>
               </Card>
             );
@@ -145,10 +149,10 @@ export default function TenantProfiles({ tenant: t }: { tenant: Tenant }) {
         {script && (
           <div className="space-y-4">
             {!script.profile.versions[0].ppkg && <Callout tone="amber">This profile has no provisioning package yet. Agents can be installed and readiness-checked, but migrations won't start until you upload one.</Callout>}
-            <Field label="Option 1 — one-line command" hint="Paste into an elevated PowerShell or Command Prompt, or into your RMM's 'run script as SYSTEM' action.">
+            <Field plain label="Option 1 — one-line command" hint="Paste into an elevated PowerShell or Command Prompt, or into your RMM's 'run script as SYSTEM' action.">
               <CopyBox value={script.oneLiner} />
             </Field>
-            <Field label="Option 2 — full script" hint="The same installer as a file. It checks the download's SHA-256 hash before installing.">
+            <Field plain label="Option 2 — full script" hint="The same installer as a file. It checks the download's SHA-256 hash before installing.">
               <CopyBox multiline value={script.script} />
             </Field>
             <Callout tone="blue">Installing the agent changes nothing on the computer. It reports its inventory and waits for you to start a migration from this portal.</Callout>

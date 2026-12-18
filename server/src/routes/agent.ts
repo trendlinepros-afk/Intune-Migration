@@ -7,6 +7,7 @@ import { installerScript, publicBaseUrl } from '../lib/installer.js';
 import { matchUser } from '../lib/matching.js';
 import { listEntraUsers } from '../lib/graph.js';
 import { entraSidFromObjectId } from '../lib/crypto.js';
+import { compareVersions } from './admin.js';
 
 /**
  * Agent-facing API. Agents authenticate with "Authorization: Agent <deviceId>:<key>".
@@ -69,8 +70,13 @@ function stateForReadiness(current: string, ready: boolean): string {
 
 export async function upsertMappingsFromInventory(deviceId: string, tenantId: string, profiles: z.infer<typeof inventorySchema>['profiles']) {
   const users = await listEntraUsers(tenantId);
+  // After an in-place migration the work account's own profile (same folder) shows up in the inventory.
+  // It is the target of a mapping, never a source: do not create (and auto-enable) a mapping for it.
+  const targetSids = new Set((await q<any>(`SELECT target_sid FROM user_mappings WHERE device_id=$1 AND target_sid<>''`, [deviceId]))
+    .map((r) => String(r.target_sid).toUpperCase()));
   for (const p of profiles) {
     if (p.kind === 'system') continue;
+    if (targetSids.has(p.sid.toUpperCase())) continue;
     const existing = await one<any>('SELECT * FROM user_mappings WHERE device_id=$1 AND source_sid=$2', [deviceId, p.sid]);
     if (existing) {
       await q('UPDATE user_mappings SET source_username=$3, source_path=$4 WHERE device_id=$1 AND source_sid=$2', [deviceId, p.sid, p.username, p.path]);
@@ -118,6 +124,12 @@ export default async function agentRoutes(app: FastifyInstance) {
     const t = await tenantByToken(body.enrollmentToken);
     const key = randomToken(32);
     const hw = body.hardware;
+    // Re-registering replaces the device's agent key. Never allow that mid-migration: whoever holds the
+    // enrollment token could otherwise lock the real agent out while it is moving a profile.
+    const existing = await one<any>('SELECT state FROM devices WHERE tenant_id=$1 AND machine_guid=$2', [t.id, hw.machineGuid]);
+    if (existing && ['queued', 'migrating', 'awaiting_logon'].includes(existing.state)) {
+      throw new HttpError(409, 'This computer is in the middle of a migration, so its agent cannot be re-registered until the migration finishes or is rolled back');
+    }
     let pvId: string | null = null;
     if (body.profileId) {
       const pv = await one<any>(
@@ -162,6 +174,7 @@ export default async function agentRoutes(app: FastifyInstance) {
     const cmds = await q<any>(
       `UPDATE commands SET status='delivered', delivered_at=COALESCE(delivered_at, now())
         WHERE id IN (SELECT id FROM commands WHERE device_id=$1 AND status IN ('pending','delivered') ORDER BY created_at LIMIT 5)
+          AND status IN ('pending','delivered')
         RETURNING id, type, payload, created_at`,
       [d.id],
     );
@@ -173,7 +186,7 @@ export default async function agentRoutes(app: FastifyInstance) {
       }
     }
     const rel = await currentRelease();
-    const update = rel && body.agentVersion && rel.version !== body.agentVersion && !body.busy
+    const update = rel && body.agentVersion && compareVersions(rel.version, body.agentVersion) !== 0 && !body.busy
       ? { version: rel.version, sha256: rel.sha256, size: rel.size, url: `/api/agent/package/${rel.version}` }
       : null;
     return {

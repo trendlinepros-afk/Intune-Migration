@@ -35,15 +35,18 @@ export default function TenantSettings({ tenant: t }: { tenant: Tenant }) {
   }
 
   async function regenerate() {
-    await api.post(`/api/tenants/${t.id}/regenerate-token`);
-    setRegen(false);
-    toast('success', 'New enrollment token created. Old install scripts no longer work.');
-    qc.invalidateQueries({ queryKey: ['tenant', t.id] });
+    setBusy('regen');
+    try {
+      await api.post(`/api/tenants/${t.id}/regenerate-token`);
+      setRegen(false);
+      toast('success', 'New enrollment token created. Old install scripts no longer work.');
+      qc.invalidateQueries({ queryKey: ['tenant', t.id] });
+    } catch (e: any) { toast('error', e.message); } finally { setBusy(''); }
   }
 
   const dis = !isAdmin;
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid gap-5 sm:gap-6 lg:grid-cols-2">
       <Card title={<span className="flex items-center gap-2"><Building2 className="h-4 w-4" /> Tenant details</span>}
         actions={isAdmin && <Button size="sm" icon={<Save className="h-3.5 w-3.5" />} loading={busy === 'details'} onClick={() => save('details', { name: f.name, notes: f.notes })}>Save</Button>}>
         <div className="space-y-4">
@@ -59,12 +62,12 @@ export default function TenantSettings({ tenant: t }: { tenant: Tenant }) {
         actions={isAdmin && <Button size="sm" icon={<Save className="h-3.5 w-3.5" />} loading={busy === 'brand'} onClick={() => save('brand', { brandingName: f.brandingName, brandingColor: f.brandingColor, brandingLogo: f.brandingLogo, supportText: f.supportText })}>Save</Button>}>
         <div className="space-y-4">
           <Field label="Company name shown to users"><Input disabled={dis} value={f.brandingName} onChange={(e) => setF({ ...f, brandingName: e.target.value })} placeholder={t.name} /></Field>
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-4">
             <Field label="Accent colour"><input disabled={dis} type="color" value={f.brandingColor} onChange={(e) => setF({ ...f, brandingColor: e.target.value })} className="h-10 w-20 rounded border border-slate-300" /></Field>
-            <Field label="Logo (PNG, under 300 KB)">
-              <div className="flex items-center gap-3">
-                {f.brandingLogo && <img src={f.brandingLogo} className="h-10 w-10 rounded border object-contain" />}
-                <input disabled={dis} type="file" accept="image/png,image/jpeg" className="text-sm" onChange={async (e) => {
+            <Field plain label="Logo (PNG or JPEG, under 300 KB)">
+              <div className="flex flex-wrap items-center gap-3">
+                {f.brandingLogo && <img src={f.brandingLogo} alt="Logo" className="h-10 w-10 rounded border object-contain" />}
+                <input disabled={dis} type="file" accept="image/png,image/jpeg" className="max-w-full text-sm" onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
                   if (file.size > 300_000) return toast('error', 'Logo must be under 300 KB');
@@ -76,7 +79,7 @@ export default function TenantSettings({ tenant: t }: { tenant: Tenant }) {
           </div>
           <Field label="Help text" hint="e.g. 'Problems? Call the help desk on 555-0100'"><Input disabled={dis} value={f.supportText} onChange={(e) => setF({ ...f, supportText: e.target.value })} /></Field>
           <div className="overflow-hidden rounded-lg border border-slate-200">
-            <div className="px-4 py-2 text-sm font-semibold text-white" style={{ background: f.brandingColor }}>{f.brandingName || t.name} — Moving you to your work account</div>
+            <div className="break-words px-4 py-2 text-sm font-semibold text-white" style={{ background: f.brandingColor }}>{f.brandingName || t.name} — Moving you to your work account</div>
             <div className="bg-white px-4 py-3 text-xs text-slate-500">Preview of the window header · {f.supportText || 'No help text'}</div>
           </div>
         </div>
@@ -89,10 +92,10 @@ export default function TenantSettings({ tenant: t }: { tenant: Tenant }) {
           <Button size="sm" icon={<Save className="h-3.5 w-3.5" />} loading={busy === 'graph'} onClick={() => save('graph', { entraTenantId: f.entraTenantId, graphClientId: f.graphClientId, ...(f.graphClientSecret ? { graphClientSecret: f.graphClientSecret } : {}) })}>Save</Button>
         </>}>
         <div className="space-y-4">
-          <Field label="Directory (tenant) ID"><Input disabled={dis} className="font-mono" value={f.entraTenantId} onChange={(e) => setF({ ...f, entraTenantId: e.target.value.trim() })} placeholder="contoso.onmicrosoft.com or GUID" /></Field>
-          <Field label="Application (client) ID"><Input disabled={dis} className="font-mono" value={f.graphClientId} onChange={(e) => setF({ ...f, graphClientId: e.target.value.trim() })} /></Field>
+          <Field label="Directory (tenant) ID"><Input disabled={dis} className="font-mono" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={f.entraTenantId} onChange={(e) => setF({ ...f, entraTenantId: e.target.value.trim() })} placeholder="contoso.onmicrosoft.com or GUID" /></Field>
+          <Field label="Application (client) ID"><Input disabled={dis} className="font-mono" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={f.graphClientId} onChange={(e) => setF({ ...f, graphClientId: e.target.value.trim() })} /></Field>
           <Field label="Client secret" hint={t.graphSecretSet ? 'A secret is saved (encrypted). Leave blank to keep it.' : 'Stored encrypted.'}>
-            <Input disabled={dis} type="password" value={f.graphClientSecret} onChange={(e) => setF({ ...f, graphClientSecret: e.target.value })} placeholder={t.graphSecretSet ? '••••••••••••' : ''} />
+            <Input disabled={dis} type="password" autoComplete="off" value={f.graphClientSecret} onChange={(e) => setF({ ...f, graphClientSecret: e.target.value })} placeholder={t.graphSecretSet ? '••••••••••••' : ''} />
           </Field>
           {test && <Callout tone={test.ok ? 'green' : 'red'}>{test.message}</Callout>}
           <details className="text-xs text-slate-500">
@@ -116,7 +119,7 @@ export default function TenantSettings({ tenant: t }: { tenant: Tenant }) {
       )}
 
       <Modal open={regen} onClose={() => setRegen(false)} title="Regenerate enrollment token?"
-        footer={<><Button variant="secondary" onClick={() => setRegen(false)}>Cancel</Button><Button variant="danger" onClick={regenerate}>Regenerate</Button></>}>
+        footer={<><Button variant="secondary" onClick={() => setRegen(false)}>Cancel</Button><Button variant="danger" loading={busy === 'regen'} onClick={regenerate}>Regenerate</Button></>}>
         <p className="text-sm text-slate-600">Install scripts you have already downloaded will stop working. Installed agents are not affected.</p>
       </Modal>
     </div>

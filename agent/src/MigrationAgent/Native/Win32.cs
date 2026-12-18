@@ -13,7 +13,7 @@ namespace MigrationAgent.Native
         [DllImport("wtsapi32.dll", SetLastError = true)]
         private static extern bool WTSQueryUserToken(int sessionId, out IntPtr token);
 
-        [DllImport("wtsapi32.dll", SetLastError = true)]
+        [DllImport("wtsapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] // W version: WTS_SESSION_INFO holds LPWStr
         private static extern bool WTSEnumerateSessions(IntPtr hServer, int reserved, int version, out IntPtr ppSessionInfo, out int count);
 
         [DllImport("wtsapi32.dll")]

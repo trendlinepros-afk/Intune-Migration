@@ -33,7 +33,7 @@ namespace MigrationAgent.Core
             get
             {
                 var v = Assembly.GetExecutingAssembly().GetName().Version;
-                return $"{v.Major}.{v.Minor}.{v.Build}";
+                return v.Revision > 0 ? $"{v.Major}.{v.Minor}.{v.Build}.{v.Revision}" : $"{v.Major}.{v.Minor}.{v.Build}";
             }
         }
 

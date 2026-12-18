@@ -72,6 +72,9 @@ export async function issueCommand(deviceId: string, type: CommandType, userId: 
 
     const config = profileConfigSchema.parse(pv.config);
     return tx(async (c) => {
+      // Claim the device first: two concurrent requests (double click, overlapping bulk actions) must not both queue a migration.
+      const claimed = await c.query(`UPDATE devices SET state='queued', state_detail='Waiting for agent to pick up the migration' WHERE id=$1 AND state=$2`, [deviceId, d.state]);
+      if (!claimed.rowCount) throw new HttpError(409, 'The device state changed while starting the migration - refresh and try again');
       const mig = await c.query(
         `INSERT INTO migrations(device_id, profile_version_id, status, mappings, started_by) VALUES ($1,$2,'queued',$3,$4) RETURNING id`,
         [deviceId, pv.id, JSON.stringify(mappings), userId],
@@ -92,7 +95,6 @@ export async function issueCommand(deviceId: string, type: CommandType, userId: 
         ppkg: { name: pv.ppkg_name, sha256: pv.ppkg_sha256, size: pv.ppkg_size },
       };
       const cmd = await c.query(`INSERT INTO commands(device_id, type, payload, created_by) VALUES ($1,'start_migration',$2,$3) RETURNING id`, [deviceId, payload, userId]);
-      await c.query(`UPDATE devices SET state='queued', state_detail='Waiting for agent to pick up the migration' WHERE id=$1`, [deviceId]);
       return cmd.rows[0].id as string;
     });
   }
@@ -135,7 +137,7 @@ export async function bulkAction(deviceIds: string[], type: CommandType, userId:
     const d = await one<any>('SELECT hostname FROM devices WHERE id=$1', [id]);
     try {
       await issueCommand(id, type, userId);
-      out.push({ deviceId: id, hostname: d?.hostname ?? id, ok: true, message: 'Queued' });
+      out.push({ deviceId: id, hostname: d?.hostname ?? id, ok: true, message: type === 'cancel' ? 'Cancelled' : 'Sent to the agent' });
     } catch (e: any) {
       out.push({ deviceId: id, hostname: d?.hostname ?? id, ok: false, message: e.message });
     }

@@ -11,7 +11,8 @@ export interface Me {
   access: { tenantId: string; role: TenantRole; tenantName: string }[];
 }
 
-export interface TenantStats { total: number; online: number; byState: Record<string, number> }
+export interface TenantStats {
+  migrated: number; total: number; online: number; byState: Record<string, number> }
 
 export interface Tenant {
   id: string;

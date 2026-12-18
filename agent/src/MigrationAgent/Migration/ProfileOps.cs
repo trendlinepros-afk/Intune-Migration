@@ -117,13 +117,20 @@ namespace MigrationAgent.Migration
                 // keep the old registration under a name Windows ignores (restored on rollback)
                 MoveKey($@"{SystemInfo.ProfileListKey}\{m.SourceSid}", $@"{SystemInfo.ProfileListKey}\{m.SourceSid}{MigratedSuffix}");
             }
+            else if (currentSourcePath != null)
+            {
+                // an earlier attempt registered the new account but stopped before setting the old registration aside
+                MoveKey($@"{SystemInfo.ProfileListKey}\{m.SourceSid}", $@"{SystemInfo.ProfileListKey}\{m.SourceSid}{MigratedSuffix}");
+            }
             if (!SamePath(ProfilePathFor(m.TargetSid), path)) throw new Exception("Verification failed: new profile registration does not point at the profile folder");
         }
 
         private static void MirrorHive(string file, UserMapping m, string mountName)
         {
-            // a stale mount from an earlier interrupted attempt
-            using (var stale = Registry.Users.OpenSubKey(mountName)) if (stale != null) RegistryUtil.UnloadHive(mountName);
+            // a stale mount from an earlier interrupted attempt (the handle must be closed before unloading)
+            bool stale;
+            using (var k = Registry.Users.OpenSubKey(mountName)) stale = k != null;
+            if (stale) RegistryUtil.UnloadHive(mountName);
             RegistryUtil.LoadHive(file, mountName);
             try
             {
@@ -198,6 +205,15 @@ namespace MigrationAgent.Migration
                 }
                 if (targetPath != null && SamePath(targetPath, path))
                     hklm.DeleteSubKeyTree($@"{SystemInfo.ProfileListKey}\{m.TargetSid}", false);
+            }
+            // the new account had its own profile before migration and Reassign set its registration aside: put it back
+            if (ProfilePathFor(m.TargetSid) == null)
+            {
+                string aside;
+                using (var pl = SystemInfo.Hklm.OpenSubKey(SystemInfo.ProfileListKey))
+                    aside = pl?.GetSubKeyNames().Where(n => n.StartsWith(m.TargetSid + ".premigration-", StringComparison.OrdinalIgnoreCase))
+                        .OrderByDescending(n => n, StringComparer.Ordinal).FirstOrDefault();
+                if (aside != null) MoveKey($@"{SystemInfo.ProfileListKey}\{aside}", $@"{SystemInfo.ProfileListKey}\{m.TargetSid}");
             }
             if (!SamePath(ProfilePathFor(m.SourceSid), path)) throw new Exception("Rollback verification failed");
             return $"{m.SourceUsername} points at {path} again";

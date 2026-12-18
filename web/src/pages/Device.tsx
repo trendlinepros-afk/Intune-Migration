@@ -4,15 +4,19 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ClipboardCheck, Eye, HardDrive, Play, RotateCcw, Trash2, Ban, Cpu, User, Monitor } from 'lucide-react';
 import { api, duration, fmtBytes, fmtDate, timeAgo } from '../lib/api';
 import type { DeviceDetail, EntraUser, Migration, Profile } from '../lib/types';
-import { Badge, Button, Callout, Card, Modal, OnlineDot, ProgressBar, Select, Spinner, StateBadge, StatusIcon, Tabs, useToast, cx } from '../components/ui';
+import { Badge, Button, Callout, Card, CopyBox, Modal, OnlineDot, ProgressBar, Select, Spinner, StateBadge, StatusIcon, Tabs, stateLabel, useToast, cx } from '../components/ui';
 import { useTenant } from './Tenant';
 import { TargetPicker } from './tenant/Accounts';
+
+const commandLabel: Record<string, string> = {
+  start_migration: 'Start migration', rollback: 'Roll back', uninstall: 'Remove agent', cancel: 'Cancel migration', readiness_check: 'Readiness check',
+};
 
 function MigrationTimeline({ m }: { m: Migration }) {
   const done = m.steps.filter((s) => ['succeeded', 'warning', 'skipped'].includes(s.status)).length;
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
         <StateBadge state={m.status} />
         <span className="text-slate-500">Started {fmtDate(m.startedAt ?? m.createdAt)} by {m.startedBy ?? 'system'}</span>
         {m.profileName && <Badge>{m.profileName} v{m.profileVersion}</Badge>}
@@ -28,11 +32,11 @@ function MigrationTimeline({ m }: { m: Migration }) {
               {i < m.steps.length - 1 && <div className={cx('my-1 w-px flex-1', ['succeeded', 'warning', 'skipped'].includes(s.status) ? 'bg-emerald-300' : 'bg-slate-200')} />}
             </div>
             <div className="min-w-0 flex-1 pb-4">
-              <div className="flex items-center justify-between gap-3">
-                <span className={cx('text-sm font-medium', s.status === 'pending' ? 'text-slate-400' : 'text-slate-900')}>{s.name}</span>
-                {s.startedAt && s.status !== 'pending' && <span className="text-xs text-slate-400">{duration(s.startedAt, s.finishedAt)}</span>}
+              <div className="flex items-baseline justify-between gap-3">
+                <span className={cx('min-w-0 text-sm font-medium', s.status === 'pending' ? 'text-slate-400' : 'text-slate-900')}>{s.name}</span>
+                {s.startedAt && s.status !== 'pending' && <span className="shrink-0 text-xs text-slate-400">{duration(s.startedAt, s.finishedAt)}</span>}
               </div>
-              {s.message && <div className={cx('text-xs', s.status === 'failed' ? 'text-red-600' : s.status === 'warning' ? 'text-amber-700' : 'text-slate-500')}>{s.message}</div>}
+              {s.message && <div className={cx('break-words text-xs', s.status === 'failed' ? 'text-red-600' : s.status === 'warning' ? 'text-amber-700' : 'text-slate-500')}>{s.message}</div>}
             </div>
           </li>
         ))}
@@ -40,7 +44,7 @@ function MigrationTimeline({ m }: { m: Migration }) {
       {m.summary && (
         <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-4">
           <div className="mb-2 text-sm font-semibold text-slate-800">Summary</div>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs md:grid-cols-3">
+          <dl className="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2 md:grid-cols-3">
             {Object.entries(m.summary).filter(([, v]) => typeof v !== 'object').map(([k, v]) => (
               <div key={k} className="flex justify-between gap-2"><dt className="text-slate-500">{k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase())}</dt><dd className="font-medium text-slate-800">{String(v)}</dd></div>
             ))}
@@ -107,20 +111,20 @@ export default function DevicePage() {
   return (
     <>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Link to={`/tenants/${tenantId}/devices`} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><ArrowLeft className="h-4 w-4" /></Link>
-          <div className="rounded-lg bg-slate-100 p-2.5"><Monitor className="h-5 w-5 text-slate-600" /></div>
-          <div>
-            <h1 className="flex items-center gap-3 text-xl font-semibold text-slate-900">{d.hostname} <StateBadge state={d.state} /></h1>
-            <div className="mt-0.5 flex items-center gap-3 text-sm text-slate-500">
-              <span>{t.name}</span>
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <Link to={`/tenants/${tenantId}/devices`} aria-label="Back to devices" className="-ml-2 shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100 sm:ml-0"><ArrowLeft className="h-5 w-5 sm:h-4 sm:w-4" /></Link>
+          <div className="hidden rounded-lg bg-slate-100 p-2.5 sm:block"><Monitor className="h-5 w-5 text-slate-600" /></div>
+          <div className="min-w-0">
+            <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 break-all text-lg font-semibold text-slate-900 sm:text-xl">{d.hostname} <StateBadge state={d.state} /></h1>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-slate-500">
+              <span className="truncate">{t.name}</span>
               {d.state === 'uninstalled' ? <span>Agent removed {fmtDate(d.uninstalledAt)}</span> : <OnlineDot online={d.online} />}
               <span>Last seen {timeAgo(d.lastSeenAt)}</span>
             </div>
           </div>
         </div>
         {canAct && d.state !== 'uninstalled' && (
-          <div className="flex flex-wrap gap-2">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
             <Button variant="secondary" icon={<ClipboardCheck className="h-4 w-4" />} onClick={() => setConfirm('readiness_check')} disabled={locked}>Readiness check</Button>
             {d.state === 'queued' && <Button variant="secondary" icon={<Ban className="h-4 w-4" />} onClick={() => setConfirm('cancel')}>Cancel</Button>}
             {['failed', 'completed', 'awaiting_logon'].includes(d.state) && <Button variant="secondary" icon={<RotateCcw className="h-4 w-4" />} onClick={() => setConfirm('rollback')}>Roll back</Button>}
@@ -132,8 +136,8 @@ export default function DevicePage() {
 
       {d.stateDetail && <div className="mb-5"><Callout tone={d.state === 'failed' ? 'red' : d.state === 'completed' ? 'green' : d.state === 'not_ready' ? 'amber' : 'blue'}>{d.stateDetail}</Callout></div>}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+      <div className="grid gap-5 sm:gap-6 lg:grid-cols-3">
+        <div className="min-w-0 space-y-5 sm:space-y-6 lg:col-span-2">
           <Tabs value={tab} onChange={setTab} tabs={[
             { key: 'migration', label: 'Migration' }, { key: 'readiness', label: 'Readiness' }, { key: 'users', label: `Users (${d.mappings.length})` },
             { key: 'logs', label: 'Logs' }, { key: 'commands', label: 'History' },
@@ -141,8 +145,8 @@ export default function DevicePage() {
 
           {tab === 'migration' && (
             <Card title="Migration progress" actions={d.migrations.length > 1 && (
-              <Select className="w-64 text-xs" value={migIdx} onChange={(e) => setMigIdx(Number(e.target.value))}>
-                {d.migrations.map((m, i) => <option key={m.id} value={i}>{fmtDate(m.createdAt)} — {m.status}</option>)}
+              <Select className="w-full max-w-64 sm:text-xs" value={migIdx} onChange={(e) => setMigIdx(Number(e.target.value))} aria-label="Choose migration">
+                {d.migrations.map((m, i) => <option key={m.id} value={i}>{fmtDate(m.createdAt)} — {stateLabel(m.status)}</option>)}
               </Select>
             )}>
               {mig ? <MigrationTimeline m={mig} /> : <div className="py-8 text-center text-sm text-slate-500">No migration has been run on this computer yet.</div>}
@@ -158,7 +162,7 @@ export default function DevicePage() {
                     {d.readiness.checks.map((c) => (
                       <li key={c.key} className="flex gap-3 py-2.5">
                         <StatusIcon status={c.status} className="mt-0.5 h-4 w-4 shrink-0" />
-                        <div><div className="text-sm font-medium text-slate-800">{c.name}</div><div className="text-xs text-slate-500">{c.message}</div></div>
+                        <div className="min-w-0"><div className="text-sm font-medium text-slate-800">{c.name}</div><div className="break-words text-xs text-slate-500">{c.message}</div></div>
                       </li>
                     ))}
                   </ul>
@@ -170,32 +174,31 @@ export default function DevicePage() {
           {tab === 'users' && (
             <Card title="User profiles on this computer" subtitle="Tick an account and choose its new work account to include it in the migration">
               {!d.mappings.length ? <div className="py-8 text-center text-sm text-slate-500">Waiting for the agent to report user profiles.</div> : (
-                <table className="data">
-                  <thead><tr><th>Account</th><th>Size</th><th>Last used</th><th>New work account</th></tr></thead>
-                  <tbody>
-                    {d.mappings.map((m) => {
-                      const p = (inv.profiles ?? []).find((x: any) => x.sid === m.sourceSid);
-                      return (
-                        <tr key={m.id}>
-                          <td><div className="flex items-center gap-2 text-sm font-medium"><User className="h-4 w-4 text-slate-400" />{m.sourceUsername}{p?.loaded && <Badge tone="blue">signed in</Badge>}</div><div className="font-mono text-[11px] text-slate-400">{m.sourcePath}</div></td>
-                          <td className="text-xs">{fmtBytes(p?.sizeBytes)}</td>
-                          <td className="text-xs text-slate-500">{p?.lastUseTime ? timeAgo(p.lastUseTime) : '—'}</td>
-                          <td><TargetPicker tenantId={tenantId} deviceId={d.id} mapping={m} users={users.data ?? []} disabled={!canAct || locked} /></td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                <ul className="-my-2 divide-y divide-slate-100">
+                  {d.mappings.map((m) => {
+                    const p = (inv.profiles ?? []).find((x: any) => x.sid === m.sourceSid);
+                    return (
+                      <li key={m.id} className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:justify-between md:gap-4">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 text-sm font-medium"><User className="h-4 w-4 shrink-0 text-slate-400" /><span className="break-all">{m.sourceUsername}</span>{p?.loaded && <Badge tone="blue">signed in</Badge>}</div>
+                          <div className="truncate font-mono text-[11px] text-slate-400">{m.sourcePath}</div>
+                          <div className="text-xs text-slate-500">{fmtBytes(p?.sizeBytes)} · last used {p?.lastUseTime ? timeAgo(p.lastUseTime) : '—'}</div>
+                        </div>
+                        <TargetPicker tenantId={tenantId} deviceId={d.id} mapping={m} users={users.data ?? []} disabled={!canAct || locked} />
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
             </Card>
           )}
 
           {tab === 'logs' && (
             <Card title="Agent log" bodyClass="p-0">
-              <div className="max-h-[560px] overflow-y-auto bg-slate-950 p-4 font-mono text-xs leading-relaxed">
+              <div className="max-h-[70dvh] overflow-y-auto rounded-b-xl bg-slate-950 p-3 font-mono text-[11px] leading-relaxed sm:max-h-[560px] sm:p-4 sm:text-xs">
                 {(logs.data ?? []).length === 0 && <div className="text-slate-500">No log entries yet.</div>}
                 {(logs.data ?? []).map((l) => (
-                  <div key={l.id} className={l.level === 'error' ? 'text-red-400' : l.level === 'warn' ? 'text-amber-300' : 'text-slate-300'}>
+                  <div key={l.id} className={'break-words ' + (l.level === 'error' ? 'text-red-400' : l.level === 'warn' ? 'text-amber-300' : 'text-slate-300')}>
                     <span className="text-slate-500">{new Date(l.ts).toLocaleTimeString()}</span> {l.message}
                   </div>
                 ))}
@@ -204,13 +207,14 @@ export default function DevicePage() {
           )}
 
           {tab === 'commands' && (
-            <Card title="Command history" bodyClass="p-0">
-              <table className="data">
+            <Card title="Command history" bodyClass="p-0 overflow-x-auto">
+              <table className="data min-w-[480px]">
                 <thead><tr><th>Action</th><th>Status</th><th>Requested</th><th>By</th></tr></thead>
                 <tbody>
+                  {d.commands.length === 0 && <tr><td colSpan={4} className="py-8 text-center text-sm text-slate-500">No commands sent yet.</td></tr>}
                   {d.commands.map((c) => (
                     <tr key={c.id}>
-                      <td className="text-sm font-medium">{c.type.replace(/_/g, ' ')}</td>
+                      <td className="text-sm font-medium">{commandLabel[c.type] ?? c.type.replace(/_/g, ' ')}</td>
                       <td><Badge tone={c.status === 'completed' ? 'green' : c.status === 'failed' ? 'red' : c.status === 'cancelled' ? 'slate' : 'blue'}>{c.status}</Badge></td>
                       <td className="text-xs text-slate-500">{fmtDate(c.createdAt)}</td>
                       <td className="text-xs">{c.createdBy ?? '—'}</td>
@@ -222,7 +226,7 @@ export default function DevicePage() {
           )}
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-5 sm:space-y-6">
           <Card title="Migration profile">
             {d.profileName ? <div className="mb-3 text-sm"><b>{d.profileName}</b> <Badge tone="blue">v{d.profileVersion}</Badge></div> : <div className="mb-3 text-sm text-amber-700">No profile assigned</div>}
             {canAct && !locked && (
@@ -245,13 +249,13 @@ export default function DevicePage() {
                 ['Agent version', d.agentVersion],
                 ['IP address', d.lastIp ?? '—'],
                 ['First seen', fmtDate(d.createdAt)],
-              ].map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-slate-500">{k}</dt><dd className="text-right font-medium text-slate-800">{v}</dd></div>)}
+              ].map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="shrink-0 text-slate-500">{k}</dt><dd className="min-w-0 break-words text-right font-medium text-slate-800">{v}</dd></div>)}
             </dl>
             {inv.extra?.disks && (
               <div className="mt-4 space-y-2">
                 {inv.extra.disks.map((k: any) => (
                   <div key={k.name}>
-                    <div className="flex justify-between text-xs"><span className="flex items-center gap-1"><HardDrive className="h-3 w-3" />{k.name}</span><span>{fmtBytes(k.free)} free of {fmtBytes(k.size)}</span></div>
+                    <div className="flex justify-between gap-2 text-xs"><span className="flex items-center gap-1"><HardDrive className="h-3 w-3" />{k.name}</span><span>{fmtBytes(k.free)} free of {fmtBytes(k.size)}</span></div>
                     <ProgressBar value={((k.size - k.free) / k.size) * 100} tone={k.free / k.size < 0.1 ? 'red' : 'blue'} />
                   </div>
                 ))}
@@ -270,7 +274,7 @@ export default function DevicePage() {
             <Card title="Browsers found">
               <ul className="space-y-1.5 text-sm">
                 {inv.browsers.map((b: any, i: number) => (
-                  <li key={i} className="flex justify-between"><span>{b.browser} <span className="text-xs text-slate-400">({b.user})</span></span><span className="text-xs text-slate-500">{b.bookmarks ?? 0} bookmarks</span></li>
+                  <li key={i} className="flex justify-between gap-3"><span className="min-w-0">{b.browser}{(b.user || b.profile) && <span className="block truncate text-xs text-slate-400">{[b.user, b.profile].filter(Boolean).join(' · ')}</span>}</span><span className="shrink-0 text-xs text-slate-500">{b.bookmarks ?? 0} bookmarks</span></li>
                 ))}
               </ul>
             </Card>
@@ -279,13 +283,19 @@ export default function DevicePage() {
         </div>
       </div>
 
-      <Modal open={!!confirm} onClose={() => setConfirm(null)} title={confirm ? confirm.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : ''}
-        footer={<><Button variant="secondary" onClick={() => setConfirm(null)}>Cancel</Button><Button variant={confirm === 'uninstall' || confirm === 'rollback' ? 'danger' : 'primary'} loading={busy} onClick={() => confirm && action(confirm)}>Confirm</Button></>}>
+      <Modal open={!!confirm} onClose={() => setConfirm(null)} title={confirm ? `${commandLabel[confirm]} — ${d.hostname}` : ''}
+        footer={<><Button variant="secondary" onClick={() => setConfirm(null)}>Cancel</Button><Button variant={confirm === 'uninstall' || confirm === 'rollback' ? 'danger' : confirm === 'start_migration' ? 'success' : 'primary'} loading={busy} onClick={() => confirm && action(confirm)}>{confirm ? commandLabel[confirm] : 'Confirm'}</Button></>}>
         <p className="text-sm text-slate-600">{confirm && confirmText[confirm]}</p>
       </Modal>
 
       <Modal open={!!recovery} onClose={() => setRecovery(null)} title="Recovery admin credentials" footer={<Button onClick={() => setRecovery(null)}>Close</Button>}>
-        {recovery && <div className="space-y-2 font-mono text-sm"><div>Username: <b>.\{recovery.username}</b></div><div>Password: <b>{recovery.password}</b></div></div>}
+        {recovery && (
+          <div className="space-y-3">
+            <div><div className="mb-1 text-sm font-medium text-slate-700">Username</div><CopyBox value={`.\\${recovery.username}`} /></div>
+            <div><div className="mb-1 text-sm font-medium text-slate-700">Password</div><CopyBox value={recovery.password} /></div>
+            <p className="text-xs text-slate-500">Sign in on the computer with "Other user". The account is removed automatically after a verified migration.</p>
+          </div>
+        )}
       </Modal>
     </>
   );

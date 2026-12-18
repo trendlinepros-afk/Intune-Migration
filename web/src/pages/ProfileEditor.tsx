@@ -19,7 +19,7 @@ function RadioCard({ checked, onClick, title, children, badge }: { checked: bool
   return (
     <button type="button" onClick={onClick}
       className={cx('rounded-xl border p-4 text-left transition', checked ? 'border-blue-500 bg-blue-50/60 ring-2 ring-blue-500/20' : 'border-slate-200 bg-white hover:border-slate-300')}>
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-semibold text-slate-900">{title}</span>
         {badge && <Badge tone="green">{badge}</Badge>}
         {checked && !badge && <Check className="h-4 w-4 text-blue-600" />}
@@ -29,11 +29,12 @@ function RadioCard({ checked, onClick, title, children, badge }: { checked: bool
   );
 }
 
-function Row({ label, description, children }: { label: string; description?: ReactNode; children: ReactNode }) {
+function Row({ label, description, children, wide }: { label: string; description?: ReactNode; children: ReactNode; wide?: boolean }) {
+  // wide: the control is too big to sit beside the text on a phone, so it goes underneath
   return (
-    <div className="flex items-start justify-between gap-6 py-3">
-      <div><div className="text-sm font-medium text-slate-800">{label}</div>{description && <div className="mt-0.5 text-xs text-slate-500">{description}</div>}</div>
-      <div className="shrink-0">{children}</div>
+    <div className={cx('flex py-3', wide ? 'flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-6' : 'items-start justify-between gap-4 sm:gap-6')}>
+      <div className="min-w-0"><div className="text-sm font-medium text-slate-800">{label}</div>{description && <div className="mt-0.5 text-xs text-slate-500">{description}</div>}</div>
+      <div className={cx('shrink-0', wide && 'w-full sm:w-auto')}>{children}</div>
     </div>
   );
 }
@@ -107,15 +108,22 @@ export default function ProfileEditorPage() {
 
   return (
     <>
-      <div className="mb-6 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Link to={`/tenants/${tenantId}/profiles`} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><ArrowLeft className="h-4 w-4" /></Link>
-          <div>
-            <h1 className="text-xl font-semibold text-slate-900">{profileId ? `Edit ${profile?.name}` : 'New migration profile'}</h1>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-6">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <Link to={`/tenants/${tenantId}/profiles`} aria-label="Back to profiles" className="-ml-2 shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100 sm:ml-0"><ArrowLeft className="h-5 w-5 sm:h-4 sm:w-4" /></Link>
+          <div className="min-w-0">
+            <h1 className="break-words text-lg font-semibold text-slate-900 sm:text-xl">{profileId ? `Edit ${profile?.name}` : 'New migration profile'}</h1>
             <p className="text-sm text-slate-500">{profileId ? `Saving creates version ${(latest?.version ?? 0) + 1}. Version ${latest?.version} stays unchanged for the devices that use it.` : 'Choose exactly how migrations for this client should run.'}</p>
           </div>
         </div>
-        <Button icon={<Save className="h-4 w-4" />} loading={saving} onClick={save} disabled={!name.trim()}>{profileId ? 'Save new version' : 'Create profile'}</Button>
+        <div className="hidden sm:block"><Button icon={<Save className="h-4 w-4" />} loading={saving} onClick={save} disabled={!name.trim()}>{profileId ? 'Save new version' : 'Create profile'}</Button></div>
+      </div>
+
+      {/* Phones and tablets: jump-to-section chips */}
+      <div className="no-scrollbar sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 mb-4 flex gap-2 overflow-x-auto border-b border-slate-200 bg-slate-50/95 px-4 py-2 backdrop-blur lg:hidden">
+        {sections.map(([k, l]) => (
+          <button key={k} onClick={() => go(k)} className={cx('shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium', active === k ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200')}>{l}</button>
+        ))}
       </div>
 
       <div className="flex gap-8">
@@ -125,7 +133,7 @@ export default function ProfileEditorPage() {
           ))}
         </nav>
 
-        <div className="min-w-0 flex-1 space-y-6">
+        <div className="min-w-0 flex-1 space-y-5 sm:space-y-6 [&>section]:scroll-mt-32 lg:[&>section]:scroll-mt-4">
           <section id="sec-basics"><Card title="Basics">
             <div className="grid gap-4 md:grid-cols-2">
               <Field label="Profile name"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
@@ -135,7 +143,7 @@ export default function ProfileEditorPage() {
           </Card></section>
 
           <section id="sec-type"><Card title="Migration type" subtitle={sec('scenario')?.description}>
-            <div className="grid gap-3 md:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <RadioCard checked={cfg.scenario === 'auto'} onClick={() => upd('scenario')('auto')} title="Auto-detect">The agent checks whether the PC is in a workgroup, on a domain or in another tenant.</RadioCard>
               <RadioCard checked={cfg.scenario === 'local_to_entra'} onClick={() => upd('scenario')('local_to_entra')} title="Local → Entra">Home or workgroup PCs with local accounts.</RadioCard>
               <RadioCard checked={cfg.scenario === 'domain_to_entra'} onClick={() => upd('scenario')('domain_to_entra')} title="Domain → Entra">PCs joined to on-premises Active Directory.</RadioCard>
@@ -155,10 +163,10 @@ export default function ProfileEditorPage() {
           </Card></section>
 
           <section id="sec-join"><Card title="Join Entra ID & enroll in Intune">
-            <Field label="Provisioning package (.ppkg)" hint={<>Create it in <b>Windows Configuration Designer</b> → "Provision desktop devices" → Account Management → "Enroll in Azure AD" (bulk token). Intune automatic enrollment must be enabled for the users.</>}>
-              <div className="flex items-center gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3">
-                <Package className="h-5 w-5 text-slate-400" />
-                <div className="flex-1 text-sm">
+            <Field plain label="Provisioning package (.ppkg)" hint={<>Create it in <b>Windows Configuration Designer</b> → "Provision desktop devices" → Account Management → "Enroll in Azure AD" (bulk token). Intune automatic enrollment must be enabled for the users.</>}>
+              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3">
+                <Package className="h-5 w-5 shrink-0 text-slate-400" />
+                <div className="min-w-0 flex-1 break-words text-sm">
                   {ppkg ? <span className="font-medium text-slate-800">{ppkg.name} <span className="text-slate-500">({fmtBytes(ppkg.size)}) — will be uploaded on save</span></span>
                     : latest?.ppkg ? <span className="text-slate-700">Current: <b>{latest.ppkg.name}</b> ({fmtBytes(latest.ppkg.size)}) · SHA-256 {latest.ppkg.sha256.slice(0, 12)}…</span>
                     : <span className="text-amber-700">No package uploaded yet. Migrations can't start without one.</span>}
@@ -172,7 +180,7 @@ export default function ProfileEditorPage() {
               <Row label="Leave the old Active Directory domain" description="Required for domain → Entra. The computer object in AD is left in place (disable it yourself later)."><Toggle checked={cfg.join.leaveDomain} onChange={upd('join.leaveDomain')} /></Row>
               <Row label="Leave the old Entra ID tenant" description="Required for tenant → tenant. Removes the old work account join and MDM enrollment."><Toggle checked={cfg.join.leaveSourceEntra} onChange={upd('join.leaveSourceEntra')} /></Row>
               <Row label="Require a confirmed Intune enrollment" description="The migration counts as failed if the device does not show as MDM-enrolled by the end."><Toggle checked={cfg.join.requireMdmEnrollment} onChange={upd('join.requireMdmEnrollment')} /></Row>
-              <Row label="Wait for the join to finish (minutes)"><Input type="number" className="w-24" value={cfg.join.waitForJoinMinutes} onChange={(e) => upd('join.waitForJoinMinutes')(Number(e.target.value))} /></Row>
+              <Row label="Wait for the join to finish (minutes)"><Input type="number" className="w-24" value={cfg.join.waitForJoinMinutes} inputMode="numeric" min={1} onChange={(e) => upd('join.waitForJoinMinutes')(num(e.target.value))} /></Row>
             </div>
           </Card></section>
 
@@ -192,7 +200,7 @@ export default function ProfileEditorPage() {
           </Card></section>
 
           <section id="sec-browsers"><Card title="Web browsers" subtitle={sec('browsers')?.description}>
-            <table className="data">
+            <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0"><table className="data min-w-[520px]">
               <thead><tr><th>Browser</th>{sec('browsers').browserItems.map(([k, l]: string[]) => <th key={k} className="text-center">{l}</th>)}</tr></thead>
               <tbody>
                 {sec('browsers').browsers.map(([b, label]: string[]) => (
@@ -206,12 +214,12 @@ export default function ProfileEditorPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
             <div className="mt-4 divide-y divide-slate-100">
               <Row label="Save a bookmarks backup file for each browser" description="A standard bookmarks .html file per browser profile is kept in the safety backup. It can be imported into any browser."><Toggle checked={cfg.browsers.exportBookmarksHtml} onChange={upd('browsers.exportBookmarksHtml')} /></Row>
               <Row label="Import bookmarks into the new profile automatically" description="If the browser starts a fresh profile after sign-in (common with Edge work accounts), the old bookmarks are added in a folder called 'Imported from previous account'."><Toggle checked={cfg.browsers.importIntoNewProfile} onChange={upd('browsers.importIntoNewProfile')} /></Row>
             </div>
-            <div className="mt-3"><Callout tone="amber" title="Saved passwords">Windows locks saved Edge, Chrome and Brave passwords to the old account. Before you migrate, ask users to turn on browser sync. The progress window reminds them too. Firefox passwords move automatically.</Callout></div>
+            <div className="mt-3"><Callout tone="amber" title="Saved passwords">Windows locks saved Edge, Chrome and Brave passwords to the old account. Before you migrate, ask users to turn on browser sync. The progress window reminds them too. In in-place mode Firefox keeps its saved passwords.</Callout></div>
           </Card></section>
 
           <section id="sec-settings"><Card title="Settings & personalization" subtitle={inPlace ? 'In-place mode keeps these automatically. The ticked items are also exported to the safety backup and checked after sign-in.' : 'Ticked items are copied into the new profile.'}>
@@ -222,21 +230,21 @@ export default function ProfileEditorPage() {
 
           <section id="sec-safety"><Card title={<span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-600" />Safety</span>} subtitle="These protect against data loss. The profile registry backup, the 'never delete' rule and automatic rollback on failure are always on.">
             <div className="divide-y divide-slate-100">
-              <Row label="Full copy of the profile before migrating" description="'If space' makes the copy only when the disk has room for it plus the free-space buffer, and otherwise relies on the in-place method, which never moves files.">
-                <Select className="w-44" value={cfg.safety.fullBackup} onChange={(e) => upd('safety.fullBackup')(e.target.value)}>
+              <Row wide label="Full copy of the profile before migrating" description="'If space' makes the copy only when the disk has room for it plus the free-space buffer, and otherwise relies on the in-place method, which never moves files.">
+                <Select className="w-full sm:w-44" value={cfg.safety.fullBackup} onChange={(e) => upd('safety.fullBackup')(e.target.value)}>
                   <option value="auto">If space</option><option value="always">Always (block if no space)</option><option value="never">Never</option>
                 </Select>
               </Row>
-              <Row label="Backup location" description="Leave blank for C:\MigrationBackup. A UNC path (\\server\share) also works if the computer's account can write to it.">
-                <Input className="w-72" value={cfg.safety.backupPath} onChange={(e) => upd('safety.backupPath')(e.target.value)} placeholder="C:\MigrationBackup" />
+              <Row wide label="Backup location" description="Leave blank for C:\MigrationBackup. A UNC path (\\server\share) also works if the computer's account can write to it.">
+                <Input className="w-full sm:w-72" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={cfg.safety.backupPath} onChange={(e) => upd('safety.backupPath')(e.target.value)} placeholder="C:\MigrationBackup" />
               </Row>
-              <Row label="Keep backups for (days)" description="Backups are only cleared after a successful, verified migration. 0 = keep forever."><Input type="number" className="w-24" value={cfg.safety.keepBackupDays} onChange={(e) => upd('safety.keepBackupDays')(Number(e.target.value))} /></Row>
+              <Row label="Keep backups for (days)" description="Backups are only cleared after a successful, verified migration. 0 = keep forever."><Input type="number" className="w-24" value={cfg.safety.keepBackupDays} inputMode="numeric" min={0} onChange={(e) => upd('safety.keepBackupDays')(num(e.target.value))} /></Row>
               <Row label="Create a temporary recovery admin account" description="A local admin with a random password, viewable in the portal, so you can always get into the PC. It is removed after a successful migration."><Toggle checked={cfg.safety.createRecoveryAdmin} onChange={upd('safety.createRecoveryAdmin')} /></Row>
               <Row label="Block if EFS-encrypted files are found" description="Files encrypted with Windows EFS would become unreadable under the new account."><Toggle checked={cfg.safety.blockOnEfs} onChange={upd('safety.blockOnEfs')} /></Row>
               <Row label="Verify file counts before and after"><Toggle checked={cfg.safety.verifyFileCounts} onChange={upd('safety.verifyFileCounts')} /></Row>
               <Row label="Require mains power (laptops)"><Toggle checked={cfg.safety.requireAcPower} onChange={upd('safety.requireAcPower')} /></Row>
-              <Row label="Minimum battery %"><Input type="number" className="w-24" value={cfg.safety.minBatteryPercent} onChange={(e) => upd('safety.minBatteryPercent')(Number(e.target.value))} /></Row>
-              <Row label="Minimum free disk space (GB)"><Input type="number" className="w-24" value={cfg.safety.minFreeSpaceGb} onChange={(e) => upd('safety.minFreeSpaceGb')(Number(e.target.value))} /></Row>
+              <Row label="Minimum battery %"><Input type="number" className="w-24" value={cfg.safety.minBatteryPercent} inputMode="numeric" min={0} onChange={(e) => upd('safety.minBatteryPercent')(num(e.target.value))} /></Row>
+              <Row label="Minimum free disk space (GB)"><Input type="number" className="w-24" value={cfg.safety.minFreeSpaceGb} inputMode="numeric" min={0} onChange={(e) => upd('safety.minFreeSpaceGb')(num(e.target.value))} /></Row>
             </div>
           </Card></section>
 
@@ -244,7 +252,7 @@ export default function ProfileEditorPage() {
             <div className="divide-y divide-slate-100">
               <Row label="Show the progress window on the computer" description="Branded window listing each step, with a tick or a cross and a 'please don't turn off' message."><Toggle checked={cfg.userExperience.showProgressWindow} onChange={upd('userExperience.showProgressWindow')} /></Row>
               <Row label="Warn the user before starting" description="Shows a countdown so the user can save their work. The migration starts automatically when it reaches zero."><Toggle checked={cfg.userExperience.notifyBeforeStart} onChange={upd('userExperience.notifyBeforeStart')} /></Row>
-              <Row label="Countdown (minutes)"><Input type="number" className="w-24" value={cfg.userExperience.notifyCountdownMinutes} onChange={(e) => upd('userExperience.notifyCountdownMinutes')(Number(e.target.value))} /></Row>
+              <Row label="Countdown (minutes)"><Input type="number" className="w-24" value={cfg.userExperience.notifyCountdownMinutes} inputMode="numeric" min={0} onChange={(e) => upd('userExperience.notifyCountdownMinutes')(num(e.target.value))} /></Row>
               <Row label="Block sign-in while the profile is being moved" description="Shows 'Migration in progress' on the sign-in screen."><Toggle checked={cfg.userExperience.blockSignInDuringMigration} onChange={upd('userExperience.blockSignInDuringMigration')} /></Row>
               <Row label="Pre-fill the new work account on the sign-in screen"><Toggle checked={cfg.userExperience.setLastLoggedOnUser} onChange={upd('userExperience.setLastLoggedOnUser')} /></Row>
               <Row label="Show a summary after first sign-in"><Toggle checked={cfg.userExperience.showCompletionSummary} onChange={upd('userExperience.showCompletionSummary')} /></Row>
@@ -271,11 +279,19 @@ export default function ProfileEditorPage() {
             <div className="mt-4 flex items-center gap-2 text-xs text-slate-500"><Info className="h-3.5 w-3.5" /> Outlook mail, calendars and Teams chats live in Microsoft 365 and come back when the user signs in. Local PST archive files are kept.</div>
           </Card></section>
 
-          <div className="flex justify-end pb-10"><Button icon={<Save className="h-4 w-4" />} loading={saving} onClick={save}>{profileId ? 'Save new version' : 'Create profile'}</Button></div>
+          <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:mx-0 sm:mb-6 sm:rounded-xl sm:border sm:pb-3 sm:shadow-lg">
+            <span className="hidden text-xs text-slate-500 sm:block">{profileId ? `Saves as version ${(latest?.version ?? 0) + 1}. Devices on older versions are not changed.` : 'You can change everything later.'}</span>
+            <Button className="w-full sm:w-auto" icon={<Save className="h-4 w-4" />} loading={saving} onClick={save} disabled={!name.trim()}>{profileId ? 'Save new version' : 'Create profile'}</Button>
+          </div>
         </div>
       </div>
     </>
   );
+}
+
+function num(v: string): number {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) && n >= 0 ? n : 0;
 }
 
 function deepMerge(base: any, over: any): any {

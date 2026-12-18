@@ -69,7 +69,10 @@ namespace MigrationAgent.Migration
                 {
                     var key = _j.RebootAfterStep;
                     _j.RebootAfterStep = null;
-                    Finish(key, StepResult.Ok(key == "restart" ? "Restarted" : _j.Step(key).Message + " (restarted)"));
+                    // reassign_profile asks for a restart *instead of* doing its work (the old profile was still in use):
+                    // it must run again, never be marked done
+                    if (key == "reassign_profile") _j.Save();
+                    else Finish(key, StepResult.Ok(key == "restart" ? "Restarted" : _j.Step(key).Message + " (restarted)"));
                 }
                 ReportStatus(_j.Status == "awaiting_logon" ? "awaiting_logon" : "running");
 
@@ -236,7 +239,7 @@ namespace MigrationAgent.Migration
             Log.Info($"Restarting the computer: {reason}");
             Reporter.Flush();
             Reporter.FlushLogs();
-            var r = Proc.Run(Proc.Sys("shutdown.exe"), $"/r /t 30 /d p:4:1 /c \"{(_j.Get("brandName") ?? "IT")}: restarting to continue moving you to your work account. Please do not turn off the computer.\"", 30);
+            var r = Proc.Run(Proc.Sys("shutdown.exe"), $"/r /t 30 /d p:4:1 /c \"{(_j.Get("brandName") ?? "IT").Replace("\"", "'")}: restarting to continue moving you to your work account. Please do not turn off the computer.\"", 30);
             if (!r.Ok) Log.Warn("shutdown.exe: " + r.Output);
         }
 
@@ -515,6 +518,17 @@ namespace MigrationAgent.Migration
         {
             var sid = _j.Get("logonSid");
             var m = _j.Mappings.FirstOrDefault(x => x.TargetSid.Equals(sid, StringComparison.OrdinalIgnoreCase)) ?? _j.Mappings.First();
+            // Resumed after a restart or sign-out: the recorded session is gone, so the helper cannot be started in it.
+            // Go back to waiting for the user to sign in instead of failing a migration whose profile is already in place.
+            var recordedSession = int.Parse(_j.Get("logonSessionId") ?? "-1");
+            if (!Win32.GetUserSessions().Any(x => x.SessionId == recordedSession && x.UserSid != null && x.UserSid.Equals(sid, StringComparison.OrdinalIgnoreCase)))
+            {
+                UpdateStep("await_logon", "pending", "Waiting for the user to sign in again");
+                _j.Status = "awaiting_logon";
+                _j.Save();
+                ReportStatus("awaiting_logon");
+                return StepResult.Wait("Waiting for the user to sign in again");
+            }
             var notes = new List<string>();
             var warn = false;
 

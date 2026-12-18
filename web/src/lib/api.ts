@@ -14,7 +14,8 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
   if (!res.ok) {
     if (res.status === 401 && !url.startsWith('/api/auth/login') && !location.pathname.startsWith('/login') && !location.pathname.startsWith('/setup')) {
-      location.href = '/login';
+      const here = location.pathname + location.search;
+      location.href = here && here !== '/' ? `/login?next=${encodeURIComponent(here)}` : '/login';
     }
     throw new ApiError(res.status, data?.error || `Request failed (${res.status})`);
   }
