@@ -81,15 +81,17 @@ export function Field({ label, hint, children, error }: { label: string; hint?: 
 }
 
 export const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50';
+// A width passed by the caller (w-52, w-64…) replaces the default full width.
+const fieldCls = (extra?: string) => cx(/(^|\s)w-/.test(extra ?? '') ? inputCls.replace('w-full ', '') : inputCls, extra);
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={cx(inputCls, props.className)} />;
+  return <input {...props} className={fieldCls(props.className)} />;
 }
 export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea {...props} className={cx(inputCls, props.className)} />;
+  return <textarea {...props} className={fieldCls(props.className)} />;
 }
 export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={cx(inputCls, 'pr-8', props.className)} />;
+  return <select {...props} className={fieldCls(cx('pr-8', props.className))} />;
 }
 
 export function Checkbox({ checked, onChange, label, description, disabled }:

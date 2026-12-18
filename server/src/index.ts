@@ -63,7 +63,7 @@ const webDir = process.env.WEB_DIR || path.resolve(process.cwd(), '../web/dist')
 if (fs.existsSync(webDir)) {
   await app.register(fastifyStatic, { root: webDir, prefix: '/', wildcard: false });
   app.setNotFoundHandler((req, reply) => {
-    if (req.url.startsWith('/api/') || req.method !== 'GET') return reply.status(404).send({ error: 'Not found' });
+    if (req.url.startsWith('/api/') || req.url.startsWith('/assets/') || req.method !== 'GET') return reply.status(404).send({ error: 'Not found' });
     return reply.type('text/html').sendFile('index.html');
   });
 } else {
